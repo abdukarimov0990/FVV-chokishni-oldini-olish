@@ -1,0 +1,12 @@
+{
+  "name": "fvv-andijon-monitoring-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend API for Andijon FVV monitoring system",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node backend/dev-server.js",
+    "seed": "node backend/seed-fake-data.js"
+  }
+}

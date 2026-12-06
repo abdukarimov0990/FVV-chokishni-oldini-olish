@@ -1,0 +1,9 @@
+node_modules
+react-app/node_modules
+react-app/dist
+backend/data.backup-*.json
+.sixth
+.cursor
+.vscode
+scratch
+uploads

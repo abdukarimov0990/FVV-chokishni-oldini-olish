@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FVV Andijon – Monitoring Tizimi</title>
+  <link rel="stylesheet" href="style.css?v=20260325b"/>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ===== LOGIN ===== -->
+<div id="loginPage" class="page active">
+  <div class="login-bg">
+    <div class="login-grid"></div>
+    <div class="login-glow"></div>
+  </div>
+  
+  <div class="login-card">
+    <div class="login-badge"><i class="fa-solid fa-shield-halved"></i></div>
+    <h1 class="login-title">FVV <span>Andijon</span></h1>
+    <p class="login-sub">Xonadon Monitoring Tizimi</p>
+    <div class="login-form">
+      <div class="input-group">
+        <i class="fa-solid fa-location-dot"></i>
+        <select id="loginDistrict" onchange="updateLoginHints()"></select>
+      </div>
+      <div class="input-group">
+        <i class="fa-solid fa-user"></i>
+        <input type="text" id="loginUser" placeholder="Foydalanuvchi nomi" autocomplete="off"/>
+      </div>
+      <div class="input-group">
+        <i class="fa-solid fa-lock"></i>
+        <input type="password" id="loginPass" placeholder="Parol"/>
+      </div>
+      <div id="loginError" class="login-error hidden">Noto'g'ri login yoki parol!</div>
+      <div id="loginHint" class="login-hint">Admin: `admin / 111223` | Inspektor: `ishchi1..8 / 122333`</div>
+      <div class="login-quick-actions">
+        <button type="button" class="btn-small btn-muted" onclick="fillQuickLogin('admin')">Admin bilan kirish</button>
+        <button type="button" class="btn-small btn-muted" onclick="fillQuickLogin('worker')">Inspektor1 bilan kirish</button>
+      </div>
+      <button onclick="doLogin()" class="btn-login">
+        <span>Kirish</span>
+        <i class="fa-solid fa-arrow-right-to-bracket"></i>
+      </button>
+    </div>
+    <div class="login-footer">Andijon shahar FVV © 2026</div>
+  </div>
+</div>
+
+<!-- ===== WORKER PAGE ===== -->
+<div id="workerPage" class="page hidden">
+  <header class="topbar">
+    <div class="topbar-left">
+      <i class="fa-solid fa-shield-halved topbar-icon"></i>
+      <span class="topbar-title">FVV <span class="accent">Monitoring</span></span>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <i class="fa-solid fa-hard-hat"></i>
+        <span id="workerNameDisplay">Inspektor</span>
+      </div>
+      <div class="topbar-date" id="topbarDate"></div>
+      <button onclick="doLogout()" class="btn-logout"><i class="fa-solid fa-right-from-bracket"></i></button>
+    </div>
+  </header>
+
+  <div class="main-layout">
+    <!-- Stats -->
+    <section class="stats-bar">
+      <div class="stat-card primary">
+        <div class="stat-icon"><i class="fa-solid fa-bullseye"></i></div>
+        <div class="stat-info"><span class="stat-label">Maqsad</span><span class="stat-value" id="wGoal">—</span></div>
+      </div>
+      <div class="stat-card success">
+        <div class="stat-icon"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="stat-info"><span class="stat-label">Tekshirildi</span><span class="stat-value" id="wDone">0</span></div>
+      </div>
+      <div class="stat-card warning">
+        <div class="stat-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div class="stat-info"><span class="stat-label">Aniqlangan kamchilik</span><span class="stat-value" id="wFault">0</span></div>
+      </div>
+
+      
+      <div class="stat-card info">
+        <div class="stat-icon"><i class="fa-solid fa-circle-check" style="color:var(--cyan)"></i></div>
+        <div class="stat-info"><span class="stat-label">Bartaraf etildi</span><span class="stat-value" id="wBartaraf">0</span></div>
+      </div>
+      <div class="stat-card danger">
+        <div class="stat-icon"><i class="fa-solid fa-circle-xmark"></i></div>
+        <div class="stat-info"><span class="stat-label">Qoldi (kamchilik)</span><span class="stat-value" id="wRemain">—</span></div>
+      </div>
+    </section>
+
+    <!-- Progress -->
+    <section class="progress-section" id="workerProgressSection" style="display:none">
+      <div class="progress-header">
+        <span id="progressLabel">Maqsad bajarish holati</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+    </section>
+
+    <!-- Inspector View Toggle (moved to top, like admin) -->
+    <div class="admin-view-toggle" style="display:flex;gap:6px;justify-content:center;margin-bottom:16px">
+      <button id="workerViewDateBtn" class="btn-small btn-muted" onclick="setWorkerView('date')">Tanlangan</button>
+      <button id="workerViewAllBtn" class="btn-small" onclick="setWorkerView('all')">Barcha qaydlar</button>
+      <input type="date" id="workerDatePicker" class="stat-date-input" onchange="onWorkerDateChange(this.value)" style="margin-left:10px"/>
+    </div>
+    <div class="chart-section">
+      <div class="chart-wrap">
+        <h3 class="chart-title"><i class="fa-solid fa-chart-line"></i> Oxirgi 7 Kunlik Tekshirilgan Xonadonlar</h3>
+        <div id="workerLineChart" class="line-chart-svg-wrap"></div>
+        <div id="workerLineLegend" class="pie-legend"></div>
+      </div>
+    </div>
+
+    <!-- Goal setter -->
+    <section class="card" id="goalSection">
+      <div class="card-header">
+        <i class="fa-solid fa-flag"></i>
+        <h2>Maqsad Qo'yish</h2>
+      </div>
+      <div class="card-body goal-form">
+        <div class="form-row-2">
+          <div class="input-row">
+            <label>Mahalla</label>
+            <input type="text" id="goalMahalla" placeholder="Masalan: Bog'ishamol"/>
+          </div>
+          <div class="input-row">
+            <label>Ko'cha</label>
+            <input type="text" id="goalStreet" placeholder="Masalan: Mustaqillik ko'chasi"/>
+          </div>
+        </div>
+        <div class="input-row" style="max-width:220px">
+          <label>Xonadon soni (maqsad)</label>
+          <input type="number" id="goalCount" placeholder="Masalan: 40" min="1"/>
+        </div>
+        <button onclick="setGoal()" class="btn-primary">
+          <i class="fa-solid fa-plus"></i> Maqsad Qo'y
+        </button>
+      </div>
+    </section>
+
+    <!-- Active check section -->
+    <section class="card" id="activeGoalSection" style="display:none">
+      <div class="card-header">
+        <i class="fa-solid fa-map-location-dot"></i>
+        <h2>Faol Maqsad</h2>
+        <div class="goal-info-pill" id="goalInfoPill"></div>
+      </div>
+      <div class="card-body">
+        <div class="check-form">
+          <div id="checkEditBanner" class="edit-banner" style="display:none">
+            <div>
+              <strong>Tahrirlash rejimi</strong>
+              <span id="checkEditBannerText">Qayd tahrirlanmoqda</span>
+            </div>
+            <button type="button" class="btn-small btn-muted" onclick="cancelEditCheck()">Bekor qilish</button>
+          </div>
+          <div class="form-row-2">
+            <div class="input-row">
+              <label>Uy raqami</label>
+              <input type="text" id="checkHouse" placeholder="Masalan: 12A" required/>
+            </div>
+            <div class="input-row">
+              <label>Uy egasining ismi</label>
+              <input type="text" id="checkOwner" placeholder="Masalan: Aliyev Jasur" required/>
+            </div>
+          </div>
+          <!-- date input removed: date/time will be set automatically on save -->
+          <!-- Holat tanlash -->
+          <div class="input-row">
+            <label>Holat</label>
+            <select id="checkStatus" onchange="onStatusChange()" required>
+              <option value="tekshirildi">✅ Tekshirildi</option>
+              <option value="kamchilik">⚠️ Aniqlangan kamchilik</option>
+            </select>
+          </div>
+          <!-- Kamchilik izoh bloki -->
+          <div id="kamchilikBlock" class="kamchilik-block" style="display:none">
+            <div class="kamchilik-block-title"><i class="fa-solid fa-triangle-exclamation"></i> Kamchilik ma'lumotlari</div>
+            <div class="form-row-2">
+              <div class="input-row">
+                <label>Aniqlangan kamchilik soni</label>
+                <input type="number" id="faultCount" placeholder="Masalan: 3" min="1" value="1"/>
+              </div>
+              <div class="input-row">
+                <label>Izoh (ixtiyoriy)</label>
+                <textarea id="faultNote" rows="3" placeholder="Kamchilik haqida qisqa izoh yozishingiz mumkin"></textarea>
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="input-row">
+                <label>Bartaraf etilgan soni</label>
+                <input type="number" id="bartarafCount" placeholder="Masalan: 1" min="0" value="0"/>
+              </div>
+            </div>
+          </div>
+          <!-- Rasm yuklash -->
+          <div class="input-row">
+            <label>Isbot rasmlari (ixtiyoriy, 3 tagacha)</label>
+            <label class="file-upload-label" id="uploadLabel">
+              <i class="fa-solid fa-camera"></i>
+              <span id="uploadLabelText">Rasm tanlang yoki tahrirda yana rasm qo'shing</span>
+              <input type="file" id="checkPhoto" accept="image/*" multiple onchange="previewPhoto(event)" style="display:none"/>
+            </label>
+            <div id="photoPreviewWrap" style="display:none">
+              <div id="photoPreviewList" class="photo-preview-list"></div>
+              <button class="btn-remove-photo" type="button" onclick="removePhoto()"><i class="fa-solid fa-xmark"></i> Rasmlarni tozalash</button>
+            </div>
+          </div>
+          <div class="check-form-actions">
+            <button id="checkSubmitBtn" onclick="addCheck()" class="btn-primary">
+              <i class="fa-solid fa-clipboard-check"></i> Qayd Qil
+            </button>
+            <button id="checkCancelBtn" type="button" onclick="cancelEditCheck()" class="btn-small btn-muted" style="display:none">Bekor qilish</button>
+          </div>
+        </div>
+
+        <!-- Checklist -->
+        <div class="search-bar-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="workerSearch" placeholder="Qidiruv: ism, mahalla, ko'cha, uy..." oninput="filterWorkerChecklist()"/>
+        </div>
+        <div id="workerChecklist" class="checklist"></div>
+      </div>
+      <div class="card-footer goal-complete-msg" id="goalCompleteMsg" style="display:none">
+        <i class="fa-solid fa-trophy"></i> Maqsad bajarildi! Yangi maqsad qo'yishingiz mumkin.
+        <button onclick="newGoal()" class="btn-small">Yangi Maqsad</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ===== ADMIN PAGE ===== -->
+<div id="adminPage" class="page hidden">
+  <header class="topbar admin-topbar">
+    <div class="topbar-left">
+      <i class="fa-solid fa-shield-halved topbar-icon"></i>
+      <span class="topbar-title">FVV <span class="accent">Admin Panel</span></span>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <i class="fa-solid fa-user-tie"></i>
+        <span id="adminScopeLabel">Boshliq</span>
+      </div>
+      <div class="topbar-date" id="adminDate"></div>
+      <button onclick="doLogout()" class="btn-logout"><i class="fa-solid fa-right-from-bracket"></i></button>
+    </div>
+  </header>
+
+  <nav class="tab-nav">
+    <button class="tab-btn active" id="overviewTabBtn" onclick="switchTab('overview',this)"><i class="fa-solid fa-chart-pie"></i> Umumiy</button>
+    <button class="tab-btn" id="districtsTabBtn" onclick="switchTab('districts',this)"><i class="fa-solid fa-trophy"></i> Tumanlar Reytingi</button>
+    <button class="tab-btn" id="compareTabBtn" onclick="switchTab('compare',this)"><i class="fa-solid fa-scale-balanced"></i> Solishtirish</button>
+  </nav>
+
+  <!-- OVERVIEW TAB -->
+  <div id="tab-overview" class="tab-content active">
+    <section class="stats-bar">
+      <div class="stat-card primary">
+        <div class="stat-icon"><i class="fa-solid fa-house-circle-check"></i></div>
+        <div class="stat-info"><span class="stat-label">Bugun tekshirildi</span><span class="stat-value" id="aTodayDone">0</span></div>
+      </div>
+      <div class="stat-card warning">
+        <div class="stat-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div class="stat-info"><span class="stat-label">Aniqlangan kamchilik</span><span class="stat-value" id="aTodayFault">0</span></div>
+      </div>
+      <div class="stat-card info">
+        <div class="stat-icon"><i class="fa-solid fa-check-double"></i></div>
+        <div class="stat-info"><span class="stat-label">Bartaraf etildi</span><span class="stat-value" id="aTodayBartaraf">0</span></div>
+      </div>
+      <div class="stat-card danger">
+        <div class="stat-icon"><i class="fa-solid fa-circle-exclamation"></i></div>
+        <div class="stat-info"><span class="stat-label">Kamchilik qoldi</span><span class="stat-value" id="aTodayRemainFault">0</span></div>
+      </div>
+      <div class="stat-card success">
+        <div class="stat-info"><span class="stat-label">Faol inspektorlar</span><span class="stat-value" id="aActiveWorkers">0</span></div>
+      </div>
+      <div class="stat-card info" style="border-left-color:var(--cyan)">
+        <div class="stat-icon" style="color:var(--cyan);background:rgba(6,182,212,0.15)"><i class="fa-solid fa-calendar-day"></i></div>
+        <div class="stat-info stat-info-date">
+          <span class="stat-label">Sana oralig'i</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <input type="date" id="adminStartDatePicker" class="stat-date-input" onchange="onAdminDateRangeChange()"/>
+            <span style="color:var(--text2)">-</span>
+            <input type="date" id="adminEndDatePicker" class="stat-date-input" onchange="onAdminDateRangeChange()"/>
+            <div class="admin-view-toggle" style="display:flex;gap:6px">
+              <button id="adminViewDateBtn" class="btn-small btn-muted" onclick="setAdminView('date')">Tanlangan</button>
+              <button id="adminViewAllBtn" class="btn-small" onclick="setAdminView('all')">Barcha qaydlar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Line chart -->
+    <div class="chart-section">
+      <div class="chart-wrap">
+        <h3 class="chart-title" id="adminChartTitle"><i class="fa-solid fa-chart-line"></i> Oxirgi 7 Kunlik Tekshirilgan Xonadonlar</h3>
+        <div id="adminLineChart" class="line-chart-svg-wrap"></div>
+        <div id="pieChartLegend" class="pie-legend"></div>
+      </div>
+    </div>
+
+    <!-- Today list -->
+    <section class="card admin-card">
+      <div class="card-header">
+        <i class="fa-solid fa-list-check"></i>
+        <h2 id="adminListTitle">Bugungi Barcha Tekshiruvlar</h2>
+        <span class="card-count" id="todayListCount">0 ta</span>
+      </div>
+      <div class="search-bar-wrap" style="padding:14px 20px 0">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" id="adminSearch" placeholder="Qidiruv: ism, mahalla, ko'cha, uy, inspektor..." oninput="filterAdminList()"/>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div id="adminTodayList" class="admin-list"></div>
+      </div>
+    </section>
+
+  </div>
+
+
+
+
+
+  
+  
+  <!-- DISTRICTS RATING TAB -->
+  <div id="tab-districts" class="tab-content hidden">
+    <div id="districtsRatingGrid2" class="worker-grid"></div>
+  </div>
+  
+  <!-- INSPECTORS RATING TAB -->
+  <div id="tab-inspectors" class="tab-content hidden">
+    <section class="card admin-card">
+      <div class="card-header">
+        <i class="fa-solid fa-users"></i>
+        <h2>Inspektorlar Reytingi</h2>
+        <span class="card-count" id="inspectorsCount">-</span>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div id="inspectorsRatingGrid" class="worker-grid"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- COMPARE TAB -->
+  <div id="tab-compare" class="tab-content hidden">
+    <section class="card admin-card">
+      <div class="card-header">
+        <i class="fa-solid fa-scale-balanced"></i>
+        <h2 id="compareTitle">Ikki Kunni Solishtirish</h2>
+      </div>
+      <div class="card-body compare-form" id="compareForm">
+        <div class="form-row-2">
+          <div class="input-row">
+            <label>1-kun</label>
+            <input type="date" id="cDate1"/>
+          </div>
+          <div class="input-row">
+            <label>2-kun</label>
+            <input type="date" id="cDate2"/>
+          </div>
+        </div>
+        <button onclick="doCompare()" class="btn-primary">
+          <i class="fa-solid fa-magnifying-glass-chart"></i> Taqqosla
+        </button>
+      </div>
+      <div id="compareResult" class="compare-result"></div>
+    </section>
+  </div>
+</div>
+
+<!-- ===== PHOTO MODAL ===== -->
+
+<div id="photoModal" class="photo-modal" onclick="closePhotoModal()">
+  <div class="photo-modal-inner" onclick="event.stopPropagation()">
+    <button class="photo-modal-close" onclick="closePhotoModal()"><i class="fa-solid fa-xmark"></i></button>
+    <button id="photoModalPrev" class="photo-modal-arrow photo-modal-arrow-left" onclick="event.stopPropagation();prevPhoto()" style="display:none"><i class="fa-solid fa-chevron-left"></i></button>
+    <img id="photoModalImg" src="" alt=""/>
+    <button id="photoModalNext" class="photo-modal-arrow photo-modal-arrow-right" onclick="event.stopPropagation();nextPhoto()" style="display:none"><i class="fa-solid fa-chevron-right"></i></button>
+    <div id="photoModalCaption" class="photo-modal-caption"></div>
+  </div>
+</div>
+
+<style>
+.photo-modal-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgba(0,0,0,0.25);
+  border: none;
+  color: #fff;
+  font-size: 2rem;
+  padding: 0.5em 0.7em;
+  cursor: pointer;
+  z-index: 10;
+  border-radius: 50%;
+  transition: background 0.2s;
+}
+.photo-modal-arrow-left { left: 10px; }
+.photo-modal-arrow-right { right: 10px; }
+.photo-modal-arrow:hover { background: rgba(0,0,0,0.45); }
+</style>
+
+<script src="app.js?v=20260402-simple-login"></script>
+</body>
+</html>
+  
